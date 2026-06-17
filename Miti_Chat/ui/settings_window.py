@@ -1,7 +1,7 @@
 from PyQt6.QtWidgets import (
     QDialog, QVBoxLayout, QHBoxLayout, QLabel, QPushButton,
     QFrame, QTabWidget, QWidget, QComboBox, QSpinBox,
-    QCheckBox, QLineEdit, QMessageBox, QFileDialog,
+    QCheckBox, QLineEdit, QMessageBox,
 )
 from PyQt6.QtCore import Qt
 from ui.theme_manager import ThemeManager
@@ -17,50 +17,57 @@ class SettingsWindow(QDialog):
         self._load_settings()
 
     def _setup_ui(self):
+        c = self.theme.get_colors()
         self.setWindowTitle("Settings")
-        self.setMinimumSize(500, 500)
-        self.setStyleSheet(
-            f"QDialog {{ background: {self.theme.get_colors()['bg_primary']}; }}"
-        )
+        self.setMinimumSize(520, 520)
+        self.setStyleSheet(f"QDialog {{ background: {c['bg_primary']}; }}")
 
         layout = QVBoxLayout(self)
-        layout.setContentsMargins(24, 24, 24, 24)
+        layout.setContentsMargins(28, 24, 28, 24)
         layout.setSpacing(16)
 
         header = QHBoxLayout()
         title = QLabel("Settings")
-        title.setStyleSheet(
-            f"font-size: 22px; font-weight: 700; color: {self.theme.get_colors()['text_primary']};"
-        )
+        title.setStyleSheet(f"font-size: 22px; font-weight: 700; color: {c['text_primary']}; background: transparent;")
         header.addWidget(title)
         header.addStretch()
 
         close_btn = QPushButton("✕")
         close_btn.setFixedSize(32, 32)
+        close_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        close_btn.setStyleSheet(f"""
+            QPushButton {{
+                background: transparent; border: none; border-radius: 16px;
+                font-size: 14px; color: {c['text_muted']};
+            }}
+            QPushButton:hover {{ background: {c['hover']}; color: {c['text_primary']}; }}
+        """)
         close_btn.clicked.connect(self.close)
         header.addWidget(close_btn)
         layout.addLayout(header)
 
         tabs = QTabWidget()
-        tabs.setStyleSheet(
-            f"""
+        tabs.setStyleSheet(f"""
             QTabWidget::pane {{
-                background: {self.theme.get_colors()['bg_primary']};
+                background: {c['bg_primary']};
                 border: none;
+                border-top: 1px solid {c['border']};
             }}
             QTabBar::tab {{
                 background: transparent;
-                color: {self.theme.get_colors()['text_secondary']};
-                padding: 8px 20px;
+                color: {c['text_secondary']};
+                padding: 10px 22px;
                 font-size: 13px;
+                font-weight: 500;
                 border-bottom: 2px solid transparent;
+                min-height: 20px;
             }}
+            QTabBar::tab:hover {{ color: {c['text_primary']}; }}
             QTabBar::tab:selected {{
-                color: {self.theme.get_colors()['accent']};
-                border-bottom: 2px solid {self.theme.get_colors()['accent']};
+                color: {c['accent']};
+                border-bottom: 2px solid {c['accent']};
             }}
-            """
-        )
+        """)
 
         tabs.addTab(self._create_general_tab(), "General")
         tabs.addTab(self._create_ai_tab(), "AI Models")
@@ -69,30 +76,35 @@ class SettingsWindow(QDialog):
 
         layout.addWidget(tabs)
 
+    def _section_label(self, text: str, c: dict) -> QLabel:
+        lbl = QLabel(text)
+        lbl.setStyleSheet(f"font-size: 13px; font-weight: 500; color: {c['text_secondary']}; background: transparent;")
+        return lbl
+
     def _create_general_tab(self) -> QWidget:
+        c = self.theme.get_colors()
         page = QWidget()
         layout = QVBoxLayout(page)
         layout.setSpacing(12)
+        layout.setContentsMargins(8, 16, 8, 8)
 
-        layout.addWidget(QLabel("Ollama Host"))
+        layout.addWidget(self._section_label("Ollama Host", c))
         self.ollama_host = QLineEdit()
         self.ollama_host.setPlaceholderText("http://localhost:11434")
         layout.addWidget(self.ollama_host)
 
-        layout.addWidget(QLabel("Language"))
+        layout.addWidget(self._section_label("Language", c))
         self.language_combo = QComboBox()
         self.language_combo.addItems(["en", "es", "fr", "de", "zh", "ja"])
         layout.addWidget(self.language_combo)
 
+        layout.addSpacing(8)
         self.auto_save = QCheckBox("Auto-save conversations")
         layout.addWidget(self.auto_save)
-
         self.enter_send = QCheckBox("Enter to send message")
         layout.addWidget(self.enter_send)
-
         self.show_timestamps = QCheckBox("Show message timestamps")
         layout.addWidget(self.show_timestamps)
-
         self.animations = QCheckBox("Enable animations")
         layout.addWidget(self.animations)
 
@@ -100,11 +112,13 @@ class SettingsWindow(QDialog):
         return page
 
     def _create_ai_tab(self) -> QWidget:
+        c = self.theme.get_colors()
         page = QWidget()
         layout = QVBoxLayout(page)
         layout.setSpacing(12)
+        layout.setContentsMargins(8, 16, 8, 8)
 
-        layout.addWidget(QLabel("Default Model"))
+        layout.addWidget(self._section_label("Default Model", c))
         self.default_model = QComboBox()
         from database.database import DatabaseManager
         db = DatabaseManager()
@@ -113,21 +127,21 @@ class SettingsWindow(QDialog):
             self.default_model.addItem(m["display_name"], m["name"])
         layout.addWidget(self.default_model)
 
-        layout.addWidget(QLabel("Temperature"))
+        layout.addWidget(self._section_label("Temperature", c))
         self.temperature = QSpinBox()
         self.temperature.setRange(0, 100)
         self.temperature.setSuffix("%")
         layout.addWidget(self.temperature)
 
-        layout.addWidget(QLabel("Max Tokens"))
+        layout.addWidget(self._section_label("Max Tokens", c))
         self.max_tokens = QSpinBox()
         self.max_tokens.setRange(128, 8192)
         self.max_tokens.setSingleStep(128)
         layout.addWidget(self.max_tokens)
 
+        layout.addSpacing(8)
         self.memory_enabled = QCheckBox("Enable memory")
         layout.addWidget(self.memory_enabled)
-
         self.auto_extract = QCheckBox("Auto-extract memories")
         layout.addWidget(self.auto_extract)
 
@@ -135,30 +149,29 @@ class SettingsWindow(QDialog):
         return page
 
     def _create_appearance_tab(self) -> QWidget:
+        c = self.theme.get_colors()
         page = QWidget()
         layout = QVBoxLayout(page)
         layout.setSpacing(12)
+        layout.setContentsMargins(8, 16, 8, 8)
 
-        layout.addWidget(QLabel("Theme"))
+        layout.addWidget(self._section_label("Theme", c))
         self.theme_combo = QComboBox()
         self.theme_combo.addItems(["dark", "light"])
 
         def on_theme_change():
             self.settings.set("theme", self.theme_combo.currentText())
             self.theme.set_theme(self.theme_combo.currentText())
-            app = QApplication.instance()
-            if app:
-                app.setPalette(self.theme.get_palette())
 
         self.theme_combo.currentTextChanged.connect(on_theme_change)
         layout.addWidget(self.theme_combo)
 
-        layout.addWidget(QLabel("Font Size"))
+        layout.addWidget(self._section_label("Font Size", c))
         self.font_size = QSpinBox()
         self.font_size.setRange(10, 24)
         layout.addWidget(self.font_size)
 
-        layout.addWidget(QLabel("Font Family"))
+        layout.addWidget(self._section_label("Font Family", c))
         self.font_family = QLineEdit()
         self.font_family.setPlaceholderText("Segoe UI")
         layout.addWidget(self.font_family)
@@ -167,23 +180,20 @@ class SettingsWindow(QDialog):
         return page
 
     def _create_about_tab(self) -> QWidget:
+        c = self.theme.get_colors()
         page = QWidget()
         layout = QVBoxLayout(page)
         layout.setAlignment(Qt.AlignmentFlag.AlignCenter)
         layout.setSpacing(8)
 
         title = QLabel("Miti_Chat AI")
-        title.setStyleSheet(
-            f"font-size: 28px; font-weight: 800; color: {self.theme.get_colors()['text_primary']};"
-        )
+        title.setStyleSheet(f"font-size: 28px; font-weight: 800; color: {c['text_primary']}; background: transparent;")
         title.setAlignment(Qt.AlignmentFlag.AlignCenter)
         layout.addWidget(title)
 
         version = QLabel(f"Version {self.settings.get('version', '1.0.0')}")
         version.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        version.setStyleSheet(
-            f"font-size: 14px; color: {self.theme.get_colors()['text_secondary']};"
-        )
+        version.setStyleSheet(f"font-size: 14px; color: {c['text_secondary']}; background: transparent;")
         layout.addWidget(version)
 
         desc = QLabel(
@@ -192,18 +202,14 @@ class SettingsWindow(QDialog):
         )
         desc.setAlignment(Qt.AlignmentFlag.AlignCenter)
         desc.setWordWrap(True)
-        desc.setStyleSheet(
-            f"font-size: 13px; color: {self.theme.get_colors()['text_muted']};"
-        )
+        desc.setStyleSheet(f"font-size: 13px; color: {c['text_muted']}; background: transparent;")
         layout.addWidget(desc)
 
         layout.addSpacing(16)
 
         tech_label = QLabel("Technologies: Python • PyQt6 • Ollama • SQLite")
         tech_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        tech_label.setStyleSheet(
-            f"font-size: 12px; color: {self.theme.get_colors()['text_secondary']};"
-        )
+        tech_label.setStyleSheet(f"font-size: 12px; color: {c['text_secondary']}; background: transparent;")
         layout.addWidget(tech_label)
 
         layout.addStretch()

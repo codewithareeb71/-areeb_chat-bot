@@ -1,4 +1,4 @@
-from PyQt6.QtWidgets import QWidget, QHBoxLayout, QFrame
+from PyQt6.QtWidgets import QWidget, QHBoxLayout, QFrame, QLabel
 from PyQt6.QtCore import Qt, QPropertyAnimation, QEasingCurve, QTimer, pyqtProperty
 from PyQt6.QtGui import QPainter, QColor, QBrush
 from ui.theme_manager import ThemeManager
@@ -8,7 +8,7 @@ class BouncingDot(QWidget):
     def __init__(self, color: QColor, delay: int, parent=None):
         super().__init__(parent)
         self._dot_color = color
-        self._scale = 1.0
+        self._scale_val = 1.0
         self.setFixedSize(8, 8)
 
         self._anim = QPropertyAnimation(self, b"scale")
@@ -23,10 +23,10 @@ class BouncingDot(QWidget):
         QTimer.singleShot(delay, self._anim.start)
 
     def get_scale(self) -> float:
-        return self._scale
+        return self._scale_val
 
     def set_scale(self, val: float):
-        self._scale = val
+        self._scale_val = val
         self.update()
 
     scale = pyqtProperty(float, get_scale, set_scale)
@@ -36,8 +36,9 @@ class BouncingDot(QWidget):
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
         painter.setBrush(QBrush(self._dot_color))
         painter.setPen(Qt.PenStyle.NoPen)
-        cx, cy = self.width() / 2, self.height() / 2
-        r = (self.width() / 2) * self._scale
+        cx = self.width() / 2
+        cy = self.height() / 2
+        r = (self.width() / 2) * self._scale_val
         painter.drawEllipse(int(cx - r), int(cy - r), int(r * 2), int(r * 2))
 
 
@@ -51,20 +52,19 @@ class TypingIndicator(QFrame):
         colors = self.theme.get_colors()
 
         self.setFixedHeight(52)
-        self.setStyleSheet(f"""
-            TypingIndicator {{
-                background: transparent;
-                border: none;
-            }}
-        """)
+        self.setStyleSheet("TypingIndicator { background: transparent; border: none; }")
 
         layout = QHBoxLayout(self)
         layout.setContentsMargins(20, 0, 20, 0)
-        layout.setSpacing(6)
+        layout.setSpacing(8)
 
         dot_color = QColor(colors["text_muted"])
         for i in range(3):
             dot = BouncingDot(dot_color, i * 160)
             layout.addWidget(dot)
+
+        label = QLabel("Miti_Chat is thinking...")
+        label.setStyleSheet(f"font-size: 12px; color: {colors['text_muted']}; background: transparent;")
+        layout.addWidget(label)
 
         layout.addStretch()

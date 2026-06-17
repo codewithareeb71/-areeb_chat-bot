@@ -54,15 +54,14 @@ class SidebarWidget(QFrame):
         header.addWidget(title)
         header.addStretch()
 
-        new_btn = QPushButton("✕")
+        new_btn = QPushButton("+")
         new_btn.setFixedSize(34, 34)
         new_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         new_btn.setToolTip("New chat")
         new_btn.setStyleSheet(f"""
             QPushButton {{
                 background: {colors['accent']}; border: none; border-radius: 17px;
-                font-size: 16px; font-weight: 300; color: #ffffff;
-                transform: rotate(45deg);
+                font-size: 18px; font-weight: 300; color: #ffffff;
             }}
             QPushButton:hover {{ background: {colors['accent_hover']}; }}
         """)

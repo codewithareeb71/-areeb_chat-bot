@@ -51,7 +51,7 @@ class MainWindow(QMainWindow):
         self.sidebar.pin_chat_requested.connect(self._on_pin_chat)
         self.sidebar.settings_requested.connect(self._show_settings)
         self.sidebar.profile_requested.connect(self._show_profile)
-        self.sidebar.theme_toggled.connect(self._toggle_theme)
+        self.sidebar.theme_toggled.connect(self._on_theme_toggle)
         self.sidebar.logout_requested.connect(self._on_logout)
         layout.addWidget(self.sidebar)
 
@@ -84,8 +84,8 @@ class MainWindow(QMainWindow):
             from database.database import backup_database
             backup_database()
 
-    def _toggle_theme(self):
-        self._apply_theme()
+    def _on_theme_toggle(self):
+        self._refresh_theme()
 
     def _on_chat_selected(self, chat_id: int):
         chat = self.db.fetch_one("SELECT * FROM chats WHERE id = ?", (chat_id,))

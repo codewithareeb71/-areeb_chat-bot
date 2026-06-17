@@ -1,8 +1,9 @@
 from PyQt6.QtWidgets import (
     QWidget, QVBoxLayout, QHBoxLayout, QTextEdit, QPushButton,
     QScrollArea, QLabel, QFrame, QFileDialog, QComboBox, QSizePolicy,
+    QGraphicsOpacityEffect,
 )
-from PyQt6.QtCore import Qt, pyqtSignal, QThread, QTimer, QPropertyAnimation, QEasingCurve
+from PyQt6.QtCore import Qt, pyqtSignal, QThread, QTimer, QPropertyAnimation, QEasingCurve, QPoint
 from PyQt6.QtGui import QFont, QDragEnterEvent, QDropEvent
 from ui.theme_manager import ThemeManager
 from ui.components.chat_bubble import ChatBubble
@@ -70,6 +71,7 @@ class ChatWidget(QFrame):
         self._gen: Optional[GenerateThread] = None
         self._streaming_bubble: Optional[ChatBubble] = None
         self._streaming_content = ""
+        self._is_generating = False
 
         self.conn.status_changed.connect(self._on_conn_status)
         self.conn.models_updated.connect(self._on_models_updated)
@@ -96,31 +98,39 @@ class ChatWidget(QFrame):
         self._send_btn.setStyleSheet(f"""
             QPushButton {{
                 background: {accent}; border: none; border-radius: 22px;
-                font-size: 18px; color: #ffffff;
+                font-size: 20px; color: #ffffff;
             }}
             QPushButton:hover {{ background: {colors['accent_hover']}; }}
+            QPushButton:pressed {{ background: {colors['accent']}; }}
             QPushButton:disabled {{ background: {colors['bg_surface']}; color: {colors['text_muted']}; }}
         """)
         self._file_btn.setStyleSheet(f"""
             QPushButton {{
-                background: {colors['input_bg']}; border: 1px solid {colors['border']};
-                border-radius: 22px; font-size: 18px;
+                background: {colors['input_bg']}; border: 1.5px solid {colors['border']};
+                border-radius: 22px; font-size: 18px; color: {colors['text_muted']};
             }}
             QPushButton:hover {{ background: {colors['hover']}; border-color: {accent}; }}
         """)
         self._input.setStyleSheet(f"""
             QTextEdit {{
-                background: {colors['input_bg']}; border: 1px solid {colors['border']};
+                background: {colors['input_bg']}; border: 1.5px solid {colors['border']};
                 border-radius: 22px; padding: 10px 18px;
                 font-size: 14px; color: {colors['text_primary']};
                 selection-background-color: {accent};
             }}
-            QTextEdit:focus {{ border: 1px solid {accent}; }}
+            QTextEdit:focus {{ border: 1.5px solid {accent}; }}
         """)
         self._input_container.setStyleSheet(f"""
             QFrame {{
                 background: {colors['bg_primary']};
             }}
+        """)
+        self._stop_btn.setStyleSheet(f"""
+            QPushButton {{
+                background: {colors['error']}; border: none; border-radius: 8px;
+                padding: 6px 18px; font-size: 12px; font-weight: 600; color: #ffffff;
+            }}
+            QPushButton:hover {{ background: #dc2626; }}
         """)
 
     def _setup_ui(self):
@@ -168,12 +178,12 @@ class ChatWidget(QFrame):
 
     def _build_header(self, colors):
         header = QFrame()
-        header.setFixedHeight(56)
+        header.setFixedHeight(52)
         header.setStyleSheet(
             f"background: {colors['bg_primary']}; border-bottom: 1px solid {colors['border']};"
         )
         hl = QHBoxLayout(header)
-        hl.setContentsMargins(24, 8, 24, 8)
+        hl.setContentsMargins(24, 6, 24, 6)
 
         self._title_label = QLabel("New chat")
         self._title_label.setStyleSheet(
@@ -219,7 +229,7 @@ class ChatWidget(QFrame):
         inner.setSpacing(0)
 
         row = QHBoxLayout()
-        row.setContentsMargins(20, 12, 20, 16)
+        row.setContentsMargins(20, 10, 20, 12)
         row.setSpacing(8)
 
         row.addStretch()
@@ -233,8 +243,8 @@ class ChatWidget(QFrame):
         self._file_btn.setToolTip("Attach file")
         self._file_btn.setStyleSheet(f"""
             QPushButton {{
-                background: {colors['input_bg']}; border: 1px solid {colors['border']};
-                border-radius: 22px; font-size: 18px;
+                background: {colors['input_bg']}; border: 1.5px solid {colors['border']};
+                border-radius: 22px; font-size: 18px; color: {colors['text_muted']};
             }}
             QPushButton:hover {{ background: {colors['hover']}; border-color: {colors['accent']}; }}
         """)
@@ -249,12 +259,12 @@ class ChatWidget(QFrame):
         self._input.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
         self._input.setStyleSheet(f"""
             QTextEdit {{
-                background: {colors['input_bg']}; border: 1px solid {colors['border']};
+                background: {colors['input_bg']}; border: 1.5px solid {colors['border']};
                 border-radius: 22px; padding: 10px 18px;
                 font-size: 14px; color: {colors['text_primary']};
                 selection-background-color: {colors['accent']};
             }}
-            QTextEdit:focus {{ border: 1px solid {colors['accent']}; }}
+            QTextEdit:focus {{ border: 1.5px solid {colors['accent']}; }}
         """)
         self._input.textChanged.connect(self._auto_resize)
         self._input.installEventFilter(self)
@@ -267,9 +277,10 @@ class ChatWidget(QFrame):
         self._send_btn.setStyleSheet(f"""
             QPushButton {{
                 background: {colors['accent']}; border: none; border-radius: 22px;
-                font-size: 18px; color: #ffffff;
+                font-size: 20px; color: #ffffff;
             }}
             QPushButton:hover {{ background: {colors['accent_hover']}; }}
+            QPushButton:pressed {{ background: {colors['accent']}; }}
             QPushButton:disabled {{ background: {colors['bg_surface']}; color: {colors['text_muted']}; }}
         """)
         self._send_btn.clicked.connect(self._send)
@@ -280,13 +291,12 @@ class ChatWidget(QFrame):
         inner.addLayout(row)
 
         stop_row = QHBoxLayout()
-        stop_row.setContentsMargins(0, 0, 0, 12)
         self._stop_btn = QPushButton("■  Stop generating")
         self._stop_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self._stop_btn.setStyleSheet(f"""
             QPushButton {{
                 background: {colors['error']}; border: none; border-radius: 8px;
-                padding: 6px 16px; font-size: 12px; font-weight: 600; color: #ffffff;
+                padding: 6px 18px; font-size: 12px; font-weight: 600; color: #ffffff;
             }}
             QPushButton:hover {{ background: #dc2626; }}
         """)
@@ -299,7 +309,7 @@ class ChatWidget(QFrame):
 
         hint = QLabel("Miti_Chat may produce inaccurate information. Verify important facts.")
         hint.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        hint.setStyleSheet(f"font-size: 11px; color: {colors['text_muted']}; background: transparent; padding: 0 20px 12px 20px;")
+        hint.setStyleSheet(f"font-size: 11px; color: {colors['text_muted']}; background: transparent; padding: 0 20px 14px 20px;")
         inner.addWidget(hint)
 
         layout.addWidget(self._input_container)
@@ -449,7 +459,7 @@ class ChatWidget(QFrame):
 
     def _send(self):
         text = self._input.toPlainText().strip()
-        if not text:
+        if not text or self._is_generating:
             return
 
         if not self.ollama.is_running():
@@ -459,6 +469,10 @@ class ChatWidget(QFrame):
         user = self.auth.current_user
         if not user:
             return
+
+        self._is_generating = True
+        self._send_btn.setEnabled(False)
+        self._stop_btn.setVisible(True)
 
         if not self._current_chat_id:
             title = text[:60] + ("..." if len(text) > 60 else "")
@@ -473,6 +487,8 @@ class ChatWidget(QFrame):
         self._show_typing()
 
         model = "llama3"
+        if self._model_combo.currentData():
+            model = self._model_combo.currentData()
         chat = self.db.fetch_one("SELECT model FROM chats WHERE id = ?", (self._current_chat_id,))
         if chat and chat.get("model"):
             model = chat["model"]
@@ -488,9 +504,6 @@ class ChatWidget(QFrame):
         self._gen.done.connect(self._on_done)
         self._gen.fail.connect(self._on_fail)
         self._gen.start()
-
-        self._send_btn.setEnabled(False)
-        self._stop_btn.setVisible(True)
 
     def _on_token(self, token: str):
         if self._streaming_bubble is None:
@@ -527,6 +540,7 @@ class ChatWidget(QFrame):
         self._hide_typing()
         self._streaming_bubble = None
         self._streaming_content = ""
+        self._is_generating = False
 
         err = msg.lower()
         if "connection refused" in err or "max retries" in err or "actively refused" in err:
@@ -542,6 +556,7 @@ class ChatWidget(QFrame):
         self._end_generation()
 
     def _end_generation(self):
+        self._is_generating = False
         self._send_btn.setEnabled(True)
         self._stop_btn.setVisible(False)
         if self._gen:
@@ -554,6 +569,7 @@ class ChatWidget(QFrame):
         self._hide_typing()
         self._streaming_bubble = None
         self._streaming_content = ""
+        self._is_generating = False
         self._send_btn.setEnabled(True)
         self._stop_btn.setVisible(False)
 

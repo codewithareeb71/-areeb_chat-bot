@@ -81,15 +81,15 @@ class ThemeManager(QObject):
                 "bg_secondary": "#f5f5f5",
                 "bg_tertiary": "#ebebeb",
                 "bg_surface": "#ffffff",
-                "sidebar_bg": "#f5f5f5",
+                "sidebar_bg": "#f0f0f0",
                 "sidebar_hover": "#e5e5e5",
                 "sidebar_active": "#d9d9d9",
                 "input_bg": "#ffffff",
                 "code_bg": "#f0f0f0",
                 "hover": "#e5e5e5",
-                "border": "#e5e5e5",
+                "border": "#e0e0e0",
                 "border_light": "#f0f0f0",
-                "text_primary": "#2d2d2d",
+                "text_primary": "#1a1a1a",
                 "text_secondary": "#6b6b6b",
                 "text_muted": "#9ca0b0",
                 "accent": "#10a37f",
@@ -105,13 +105,17 @@ class ThemeManager(QObject):
                 "info_light": "#e0f2fe",
                 "user_bubble": "#10a37f",
                 "user_text": "#ffffff",
-                "ai_bubble": "#f0f0f0",
-                "ai_text": "#2d2d2d",
+                "ai_bubble": "#f5f5f5",
+                "ai_text": "#1a1a1a",
                 "scrollbar_bg": "transparent",
                 "scrollbar_handle": "#d0d0d0",
                 "scrollbar_hover": "#b0b0b0",
                 "shadow": "rgba(0,0,0,0.08)",
                 "overlay": "rgba(0,0,0,0.3)",
+                "button_secondary_bg": "#f0f0f0",
+                "button_secondary_text": "#1a1a1a",
+                "welcome_prompt_bg": "#f5f5f5",
+                "chat_list_item_hover": "#e8e8e8",
             }
         return {
             "bg_primary": "#212121",
@@ -149,6 +153,10 @@ class ThemeManager(QObject):
             "scrollbar_hover": "#777777",
             "shadow": "rgba(0,0,0,0.25)",
             "overlay": "rgba(0,0,0,0.5)",
+            "button_secondary_bg": "#333333",
+            "button_secondary_text": "#ececec",
+            "welcome_prompt_bg": "#2a2a2a",
+            "chat_list_item_hover": "#2a2a2a",
         }
 
     def get_stylesheet(self) -> str:
@@ -197,25 +205,28 @@ class ThemeManager(QObject):
             QTextEdit, QPlainTextEdit, QLineEdit {{
                 background-color: {c['input_bg']};
                 color: {c['text_primary']};
-                border: 1px solid {c['border']};
-                border-radius: 8px;
-                padding: 8px 14px;
+                border: 1.5px solid {c['border']};
+                border-radius: 10px;
+                padding: 10px 16px;
                 font-size: 14px;
                 selection-background-color: {c['accent']};
                 selection-color: #ffffff;
             }}
             QTextEdit:focus, QPlainTextEdit:focus, QLineEdit:focus {{
-                border: 1px solid {c['accent']};
+                border: 1.5px solid {c['accent']};
+            }}
+            QTextEdit:hover, QPlainTextEdit:hover, QLineEdit:hover {{
+                border: 1.5px solid {c['accent']};
             }}
             QPushButton {{
                 background-color: {c['accent']};
                 color: #ffffff;
                 border: none;
-                border-radius: 8px;
-                padding: 8px 20px;
+                border-radius: 10px;
+                padding: 10px 22px;
                 font-size: 14px;
                 font-weight: 600;
-                min-height: 36px;
+                min-height: 18px;
             }}
             QPushButton:hover {{
                 background-color: {c['accent_hover']};
@@ -229,6 +240,7 @@ class ThemeManager(QObject):
             }}
             QLabel {{
                 color: {c['text_primary']};
+                background: transparent;
             }}
             QComboBox {{
                 background-color: {c['input_bg']};
@@ -253,6 +265,7 @@ class ThemeManager(QObject):
                 border-radius: 8px;
                 selection-background-color: {c['accent_light']};
                 padding: 4px;
+                outline: none;
             }}
             QListWidget {{
                 background: transparent;
@@ -263,7 +276,7 @@ class ThemeManager(QObject):
             QListWidget::item {{
                 padding: 0;
                 border-radius: 8px;
-                margin: 1px 4px;
+                margin: 1px 0;
             }}
             QListWidget::item:hover {{
                 background: {c['sidebar_hover']};
@@ -274,7 +287,7 @@ class ThemeManager(QObject):
             QMenu {{
                 background-color: {c['bg_surface']};
                 border: 1px solid {c['border']};
-                border-radius: 10px;
+                border-radius: 12px;
                 padding: 6px;
             }}
             QMenu::item {{
@@ -284,6 +297,11 @@ class ThemeManager(QObject):
             }}
             QMenu::item:selected {{
                 background-color: {c['accent_light']};
+            }}
+            QMenu::separator {{
+                height: 1px;
+                background: {c['border']};
+                margin: 4px 12px;
             }}
             QToolTip {{
                 background-color: {c['bg_surface']};
@@ -307,6 +325,9 @@ class ThemeManager(QObject):
                 background-color: {c['accent']};
                 border-color: {c['accent']};
             }}
+            QCheckBox::indicator:hover {{
+                border-color: {c['accent']};
+            }}
             QSplitter::handle {{
                 background-color: {c['border']};
                 width: 1px;
@@ -316,9 +337,53 @@ class ThemeManager(QObject):
                 border-radius: 4px;
                 height: 6px;
                 text-align: center;
+                border: none;
             }}
             QProgressBar::chunk {{
                 background-color: {c['accent']};
                 border-radius: 4px;
+            }}
+            QTabWidget::pane {{
+                background: {c['bg_primary']};
+                border: none;
+                border-top: 1px solid {c['border']};
+            }}
+            QTabBar::tab {{
+                background: transparent;
+                color: {c['text_secondary']};
+                padding: 10px 22px;
+                font-size: 13px;
+                font-weight: 500;
+                border-bottom: 2px solid transparent;
+                min-height: 20px;
+            }}
+            QTabBar::tab:hover {{
+                color: {c['text_primary']};
+            }}
+            QTabBar::tab:selected {{
+                color: {c['accent']};
+                border-bottom: 2px solid {c['accent']};
+            }}
+            QSpinBox {{
+                background-color: {c['input_bg']};
+                color: {c['text_primary']};
+                border: 1px solid {c['border']};
+                border-radius: 8px;
+                padding: 6px 12px;
+                font-size: 13px;
+                min-height: 20px;
+            }}
+            QSpinBox:focus {{
+                border: 1px solid {c['accent']};
+            }}
+            QMessageBox {{
+                background-color: {c['bg_primary']};
+            }}
+            QMessageBox QLabel {{
+                color: {c['text_primary']};
+                font-size: 13px;
+            }}
+            QMessageBox QPushButton {{
+                min-width: 80px;
             }}
         """

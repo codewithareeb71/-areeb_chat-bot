@@ -2,7 +2,7 @@ from PyQt6.QtWidgets import (
     QDialog, QVBoxLayout, QHBoxLayout, QLabel, QLineEdit,
     QPushButton, QStackedWidget, QWidget, QFrame, QGraphicsOpacityEffect,
 )
-from PyQt6.QtCore import Qt, pyqtSignal, QPropertyAnimation, QEasingCurve, QTimer
+from PyQt6.QtCore import Qt, pyqtSignal, QPropertyAnimation, QEasingCurve
 from PyQt6.QtGui import QFont
 from ui.theme_manager import ThemeManager
 from auth.auth_manager import AuthManager
@@ -27,14 +27,10 @@ class AuthWindow(QDialog):
     def _setup_ui(self):
         c = self.theme.get_colors()
         self.setWindowTitle("Miti_Chat AI")
-        self.setFixedSize(420, 620)
+        self.setFixedSize(420, 640)
         self.setWindowFlags(Qt.WindowType.FramelessWindowHint)
         self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
-        self.setStyleSheet(f"""
-            QDialog {{
-                background: transparent;
-            }}
-        """)
+        self.setStyleSheet("QDialog { background: transparent; }")
 
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
@@ -84,8 +80,6 @@ class AuthWindow(QDialog):
 
         layout.addSpacing(40)
         layout.addWidget(card, alignment=Qt.AlignmentFlag.AlignCenter)
-
-    # ── Login Page ──
 
     def _create_login_page(self) -> QWidget:
         c = self.theme.get_colors()
@@ -171,8 +165,6 @@ class AuthWindow(QDialog):
         layout.addStretch()
         return page
 
-    # ── Register Page ──
-
     def _create_register_page(self) -> QWidget:
         c = self.theme.get_colors()
         page = QWidget()
@@ -255,8 +247,6 @@ class AuthWindow(QDialog):
         layout.addStretch()
         return page
 
-    # ── Forgot Password Page ──
-
     def _create_forgot_page(self) -> QWidget:
         c = self.theme.get_colors()
         page = QWidget()
@@ -306,14 +296,12 @@ class AuthWindow(QDialog):
         layout.addStretch()
         return page
 
-    # ── Shared Styles ──
-
     @staticmethod
     def _input_style(c) -> str:
         return f"""
             QLineEdit {{
                 background: {c['input_bg']};
-                border: 1px solid {c['border']};
+                border: 1.5px solid {c['border']};
                 border-radius: 12px;
                 padding: 14px 16px;
                 font-size: 14px;
@@ -321,11 +309,10 @@ class AuthWindow(QDialog):
                 min-height: 20px;
             }}
             QLineEdit:focus {{
-                border: 1px solid {c['accent']};
-                background: {c['bg_primary']};
+                border: 1.5px solid {c['accent']};
             }}
             QLineEdit:hover {{
-                border: 1px solid {c['accent']};
+                border: 1.5px solid {c['accent']};
             }}
             QLineEdit::placeholder {{
                 color: {c['text_muted']};
@@ -383,8 +370,6 @@ class AuthWindow(QDialog):
                 color: {c['accent_hover']};
             }}
         """
-
-    # ── Handlers ──
 
     def _handle_login(self):
         self.login_error.setVisible(False)
