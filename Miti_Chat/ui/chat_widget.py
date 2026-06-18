@@ -78,7 +78,7 @@ class ChatWidget(QFrame):
         self.theme.theme_changed.connect(self._on_theme_changed)
 
         self._setup_ui()
-        QTimer.singleShot(200, self._check_ollama)
+        QTimer.singleShot(2000, self._check_ollama)
 
     def _on_theme_changed(self):
         colors = self.theme.get_colors()
@@ -372,11 +372,12 @@ class ChatWidget(QFrame):
     # ── Connection ──
 
     def _check_ollama(self):
-        ok = self.ollama.is_running()
-        if ok:
+        if self.conn.status == "connected":
             self._set_online()
+        elif self.conn.status == "checking":
+            QTimer.singleShot(2000, self._check_ollama)
         else:
-            self._set_offline()
+            self._set_offline(self.conn.status)
 
     def _on_conn_status(self, status: str):
         if status == "connected":
@@ -462,7 +463,7 @@ class ChatWidget(QFrame):
         if not text or self._is_generating:
             return
 
-        if not self.ollama.is_running():
+        if self.conn.status != "connected":
             self._show_banner("Ollama is not running. Start it with `ollama serve` to use AI features.")
             return
 
@@ -515,12 +516,26 @@ class ChatWidget(QFrame):
             self._chat_layout.insertWidget(self._chat_layout.count() - 1, self._streaming_bubble)
 
         self._streaming_content += token
-        self._streaming_bubble.update_content(self._streaming_content)
-        QTimer.singleShot(20, self._scroll_to_bottom)
+        if not hasattr(self, "_streaming_flush_timer") or self._streaming_flush_timer is None:
+            self._streaming_flush_timer = QTimer(self)
+            self._streaming_flush_timer.setSingleShot(True)
+            self._streaming_flush_timer.timeout.connect(self._flush_streaming)
+        self._streaming_flush_timer.start(40)
+
+    def _flush_streaming(self):
+        if self._streaming_bubble:
+            self._streaming_bubble.update_content(self._streaming_content)
+            sb = self._scroll.verticalScrollBar()
+            sb.setValue(sb.maximum())
 
     def _on_done(self, content: str):
+        if hasattr(self, "_streaming_flush_timer") and self._streaming_flush_timer:
+            self._streaming_flush_timer.stop()
+            self._streaming_flush_timer = None
         self._hide_typing()
         if self._streaming_bubble:
+            self._streaming_bubble.update_content(content)
+            QTimer.singleShot(30, self._scroll_to_bottom)
             self._streaming_bubble = None
             self._streaming_content = ""
         else:
@@ -537,6 +552,9 @@ class ChatWidget(QFrame):
         self._end_generation()
 
     def _on_fail(self, msg: str):
+        if hasattr(self, "_streaming_flush_timer") and self._streaming_flush_timer:
+            self._streaming_flush_timer.stop()
+            self._streaming_flush_timer = None
         self._hide_typing()
         self._streaming_bubble = None
         self._streaming_content = ""

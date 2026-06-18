@@ -4,14 +4,84 @@ import requests
 from typing import Optional, List, Dict, Any, Generator
 from datetime import datetime, timedelta
 from database.database import DatabaseManager
-from PyQt6.QtCore import QObject, pyqtSignal, QTimer
+from PyQt6.QtCore import QObject, pyqtSignal, QThread, QTimer
 
 logger = logging.getLogger(__name__)
 
 OLLAMA_BASE_URL = "http://localhost:11434"
 POLL_INTERVAL_MS = 5000
-REQUEST_TIMEOUT = 10
-STREAM_TIMEOUT = (10, 300)
+REQUEST_TIMEOUT = 3
+STREAM_TIMEOUT = (5, 300)
+
+
+class PollWorker(QObject):
+    status_changed = pyqtSignal(str)
+    models_updated = pyqtSignal(list)
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self._running = True
+        self._last_status = "checking"
+
+    def stop(self):
+        self._running = False
+
+    def poll_once(self):
+        if not self._running:
+            return
+        try:
+            resp = requests.get(f"{OLLAMA_BASE_URL}/api/tags", timeout=3)
+            if resp.status_code == 200:
+                status = "connected"
+                data = resp.json()
+                models = [
+                    {
+                        "name": m["name"],
+                        "size": m.get("size", 0),
+                        "modified_at": m.get("modified_at", ""),
+                    }
+                    for m in data.get("models", [])
+                ]
+                self.models_updated.emit(models)
+            else:
+                status = "error"
+                models = []
+        except requests.ConnectionError:
+            status = "disconnected"
+            models = []
+        except requests.Timeout:
+            status = "timeout"
+            models = []
+        except Exception as e:
+            logger.debug(f"Ollama poll error: {e}")
+            status = "error"
+            models = []
+
+        if status != self._last_status:
+            self._last_status = status
+            self.status_changed.emit(status)
+
+        if status != "connected":
+            self.models_updated.emit(models)
+
+
+class PollThread(QThread):
+    def __init__(self, worker: PollWorker, parent=None):
+        super().__init__(parent)
+        self.worker = worker
+
+    def run(self):
+        import time
+        while self.worker._running:
+            self.worker.poll_once()
+            for _ in range(POLL_INTERVAL_MS // 100):
+                if not self.worker._running:
+                    return
+                time.sleep(0.1)
+
+    def stop(self):
+        self.worker.stop()
+        self.wait(3000)
 
 
 class OllamaConnection(QObject):
@@ -22,10 +92,21 @@ class OllamaConnection(QObject):
         super().__init__(parent)
         self._status = "checking"
         self._models: List[Dict[str, Any]] = []
-        self._timer = QTimer(self)
-        self._timer.timeout.connect(self._poll)
-        self._timer.start(POLL_INTERVAL_MS)
-        self._poll()
+        self._worker = PollWorker()
+        self._worker.status_changed.connect(self._on_status)
+        self._worker.models_updated.connect(self._on_models)
+        self._thread = PollThread(self._worker, self)
+        self._thread.start()
+
+    def _on_status(self, status: str):
+        if status != self._status:
+            self._status = status
+            self.status_changed.emit(status)
+
+    def _on_models(self, models: list):
+        self._models = models
+        if models:
+            self.models_updated.emit(models)
 
     @property
     def status(self) -> str:
@@ -35,41 +116,11 @@ class OllamaConnection(QObject):
     def models(self) -> List[Dict[str, Any]]:
         return self._models
 
-    def _poll(self):
-        old_status = self._status
-        try:
-            resp = requests.get(f"{OLLAMA_BASE_URL}/api/tags", timeout=REQUEST_TIMEOUT)
-            if resp.status_code == 200:
-                self._status = "connected"
-                data = resp.json()
-                models = [
-                    {
-                        "name": m["name"],
-                        "size": m.get("size", 0),
-                        "modified_at": m.get("modified_at", ""),
-                    }
-                    for m in data.get("models", [])
-                ]
-                self._models = models
-                self.models_updated.emit(models)
-            else:
-                self._status = "error"
-        except requests.ConnectionError:
-            self._status = "disconnected"
-        except requests.Timeout:
-            self._status = "timeout"
-        except Exception as e:
-            logger.debug(f"Ollama poll error: {e}")
-            self._status = "error"
-
-        if self._status != old_status:
-            self.status_changed.emit(self._status)
-
-    def check_now(self):
-        self._poll()
-
     def stop(self):
-        self._timer.stop()
+        self._thread.stop()
+
+    def __del__(self):
+        self.stop()
 
 
 class OllamaClient:
