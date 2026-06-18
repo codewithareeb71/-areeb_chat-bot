@@ -1,7 +1,7 @@
 from PyQt6.QtWidgets import (
     QWidget, QVBoxLayout, QHBoxLayout, QTextEdit, QPushButton,
     QScrollArea, QLabel, QFrame, QFileDialog, QComboBox, QSizePolicy,
-    QGraphicsOpacityEffect,
+    QGraphicsOpacityEffect, QDialog,
 )
 from PyQt6.QtCore import Qt, pyqtSignal, QThread, QTimer, QPropertyAnimation, QEasingCurve, QPoint
 from PyQt6.QtGui import QFont, QDragEnterEvent, QDropEvent
@@ -52,8 +52,72 @@ class GenerateThread(QThread):
         self._cancel = True
 
 
+class ConfirmDialog(QDialog):
+    def __init__(self, title: str, message: str, parent=None):
+        super().__init__(parent)
+        self.setWindowTitle(title)
+        self.setFixedSize(380, 170)
+        self.setModal(True)
+
+        colors = ThemeManager.get_instance().get_colors()
+        self.setStyleSheet(f"background: {colors['bg_secondary']}; border-radius: 12px;")
+
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(24, 22, 24, 18)
+        layout.setSpacing(14)
+
+        title_label = QLabel(title)
+        title_label.setStyleSheet(
+            f"font-size: 17px; font-weight: 700; color: {colors['text_primary']}; background: transparent;"
+        )
+        layout.addWidget(title_label)
+
+        msg_label = QLabel(message)
+        msg_label.setWordWrap(True)
+        msg_label.setStyleSheet(
+            f"font-size: 13px; color: {colors['text_secondary']}; background: transparent;"
+        )
+        layout.addWidget(msg_label)
+
+        layout.addStretch()
+
+        btns = QHBoxLayout()
+        btns.addStretch()
+
+        cancel_btn = QPushButton("Cancel")
+        cancel_btn.setFixedSize(100, 36)
+        cancel_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        cancel_btn.setStyleSheet(f"""
+            QPushButton {{
+                background: {colors['button_secondary_bg']}; border: 1px solid {colors['border']};
+                border-radius: 10px; font-size: 13px; font-weight: 500;
+                color: {colors['text_primary']};
+            }}
+            QPushButton:hover {{ background: {colors['hover']}; }}
+        """)
+        cancel_btn.clicked.connect(self.reject)
+        btns.addWidget(cancel_btn)
+
+        confirm_btn = QPushButton("Confirm")
+        confirm_btn.setFixedSize(120, 36)
+        confirm_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        confirm_btn.setStyleSheet(f"""
+            QPushButton {{
+                background: {colors['accent']}; border: none;
+                border-radius: 10px; font-size: 13px; font-weight: 600; color: #ffffff;
+            }}
+            QPushButton:hover {{ background: {colors['accent_hover']}; }}
+        """)
+        confirm_btn.clicked.connect(self.accept)
+        btns.addWidget(confirm_btn)
+
+        layout.addLayout(btns)
+
+
+
 class ChatWidget(QFrame):
     chat_title_changed = pyqtSignal(str)
+    new_chat_requested = pyqtSignal()
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -72,6 +136,9 @@ class ChatWidget(QFrame):
         self._streaming_bubble: Optional[ChatBubble] = None
         self._streaming_content = ""
         self._is_generating = False
+        self._send_model = "llama3"
+        self._send_text = ""
+        self._send_user = None
 
         self.conn.status_changed.connect(self._on_conn_status)
         self.conn.models_updated.connect(self._on_models_updated)
@@ -82,61 +149,42 @@ class ChatWidget(QFrame):
 
     def _on_theme_changed(self):
         colors = self.theme.get_colors()
-        self.setStyleSheet(f"background: {colors['bg_primary']};")
+        self.setStyleSheet(f"background: {colors['bg_secondary']};")
         self._scroll.setStyleSheet(
-            f"QScrollArea {{ background: {colors['bg_primary']}; border: none; }}"
+            f"QScrollArea {{ background: {colors['bg_secondary']}; border: none; }}"
         )
-        self._scroll_content.setStyleSheet(f"background: {colors['bg_primary']};")
-        self._header.setStyleSheet(
-            f"background: {colors['bg_primary']}; border-bottom: 1px solid {colors['border']};"
-        )
-        self._title_label.setStyleSheet(
-            f"font-size: 16px; font-weight: 600; color: {colors['text_primary']}; background: transparent;"
-        )
+        self._scroll_content.setStyleSheet(f"background: {colors['bg_secondary']};")
 
-        accent = colors['accent']
         self._send_btn.setStyleSheet(f"""
             QPushButton {{
-                background: {accent}; border: none; border-radius: 22px;
-                font-size: 20px; color: #ffffff;
+                background: {colors['accent']}; border: none; border-radius: 22px;
+                font-size: 18px; color: #ffffff;
             }}
             QPushButton:hover {{ background: {colors['accent_hover']}; }}
             QPushButton:pressed {{ background: {colors['accent']}; }}
-            QPushButton:disabled {{ background: {colors['bg_surface']}; color: {colors['text_muted']}; }}
-        """)
-        self._file_btn.setStyleSheet(f"""
-            QPushButton {{
-                background: {colors['input_bg']}; border: 1.5px solid {colors['border']};
-                border-radius: 22px; font-size: 18px; color: {colors['text_muted']};
-            }}
-            QPushButton:hover {{ background: {colors['hover']}; border-color: {accent}; }}
+            QPushButton:disabled {{ background: {colors['bg_tertiary']}; color: {colors['text_muted']}; }}
         """)
         self._input.setStyleSheet(f"""
             QTextEdit {{
                 background: {colors['input_bg']}; border: 1.5px solid {colors['border']};
-                border-radius: 22px; padding: 10px 18px;
-                font-size: 14px; color: {colors['text_primary']};
-                selection-background-color: {accent};
+                border-radius: 14px; padding: 12px 18px;
+                font-size: 15px; color: {colors['text_primary']};
+                selection-background-color: {colors['accent']};
             }}
-            QTextEdit:focus {{ border: 1.5px solid {accent}; }}
+            QTextEdit:focus {{ border: 1.5px solid {colors['accent']}; }}
         """)
         self._input_container.setStyleSheet(f"""
             QFrame {{
-                background: {colors['bg_primary']};
+                background: rgba(13,17,23,0.85);
+                border-top: 1px solid {colors['border']};
             }}
         """)
-        self._stop_btn.setStyleSheet(f"""
-            QPushButton {{
-                background: {colors['error']}; border: none; border-radius: 8px;
-                padding: 6px 18px; font-size: 12px; font-weight: 600; color: #ffffff;
-            }}
-            QPushButton:hover {{ background: #dc2626; }}
-        """)
+    # ── UI Setup ──
 
     def _setup_ui(self):
         colors = self.theme.get_colors()
         self.setAcceptDrops(True)
-        self.setStyleSheet(f"background: {colors['bg_primary']};")
+        self.setStyleSheet(f"background: {colors['bg_secondary']};")
 
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
@@ -158,10 +206,9 @@ class ChatWidget(QFrame):
         self._retry_btn.setFixedSize(60, 28)
         self._retry_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self._retry_btn.setStyleSheet(
-            f"QPushButton {{ background: rgba(255,255,255,0.2); border: 1px solid rgba(255,255,255,0.4); "
+            f"QPushButton {{ background: rgba(255,255,255,0.15); border: 1px solid rgba(255,255,255,0.3); "
             f"border-radius: 14px; font-size: 11px; font-weight: 600; color: white; }}"
-            f"QPushButton:hover {{ background: rgba(255,255,255,0.35); }}"
-            f"QPushButton:pressed {{ background: rgba(255,255,255,0.15); }}"
+            f"QPushButton:hover {{ background: rgba(255,255,255,0.25); }}"
         )
         self._retry_btn.clicked.connect(self._retry_connection)
         b_layout.addWidget(self._retry_btn)
@@ -172,14 +219,14 @@ class ChatWidget(QFrame):
         self._scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         self._scroll.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
         self._scroll.setStyleSheet(
-            f"QScrollArea {{ background: {colors['bg_primary']}; border: none; }}"
+            f"QScrollArea {{ background: {colors['bg_secondary']}; border: none; }}"
         )
 
         self._scroll_content = QWidget()
-        self._scroll_content.setStyleSheet(f"background: {colors['bg_primary']};")
+        self._scroll_content.setStyleSheet(f"background: {colors['bg_secondary']};")
         self._chat_layout = QVBoxLayout(self._scroll_content)
         self._chat_layout.setContentsMargins(0, 0, 0, 16)
-        self._chat_layout.setSpacing(0)
+        self._chat_layout.setSpacing(2)
         self._chat_layout.addStretch()
 
         self._scroll.setWidget(self._scroll_content)
@@ -190,29 +237,58 @@ class ChatWidget(QFrame):
 
     def _build_header(self, colors):
         header = QFrame()
-        header.setFixedHeight(52)
+        header.setFixedHeight(60)
         header.setStyleSheet(
             f"background: {colors['bg_primary']}; border-bottom: 1px solid {colors['border']};"
         )
         hl = QHBoxLayout(header)
-        hl.setContentsMargins(24, 6, 24, 6)
+        hl.setContentsMargins(20, 6, 20, 6)
 
-        self._title_label = QLabel("New chat")
+        left = QHBoxLayout()
+        left.setSpacing(12)
+
+        avatar_frame = QFrame()
+        avatar_frame.setFixedSize(38, 38)
+        avatar_frame.setStyleSheet(f"background: {colors['accent']}; border-radius: 12px;")
+        avatar_label = QLabel("M")
+        avatar_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        avatar_label.setStyleSheet("font-size: 18px; font-weight: 700; color: #ffffff; background: transparent;")
+        av_layout = QVBoxLayout(avatar_frame)
+        av_layout.setContentsMargins(0, 0, 0, 0)
+        av_layout.addWidget(avatar_label)
+        left.addWidget(avatar_frame)
+
+        title_col = QVBoxLayout()
+        title_col.setSpacing(0)
+
+        self._title_label = QLabel("Miti Chat")
         self._title_label.setStyleSheet(
-            f"font-size: 16px; font-weight: 600; color: {colors['text_primary']}; background: transparent;"
+            f"font-weight: 700; font-size: 18px; color: {colors['text_primary']}; background: transparent;"
         )
-        hl.addWidget(self._title_label)
-        hl.addStretch()
+        title_col.addWidget(self._title_label)
 
+        status_row = QHBoxLayout()
+        status_row.setSpacing(6)
         self._status_dot = QLabel()
-        self._status_dot.setFixedSize(8, 8)
-        self._status_dot.setStyleSheet(f"background: {colors['text_muted']}; border-radius: 4px;")
-        self._status_dot.setToolTip("Checking Ollama...")
-        hl.addWidget(self._status_dot)
-        hl.addSpacing(8)
+        self._status_dot.setFixedSize(7, 7)
+        self._status_dot.setStyleSheet(f"background: {colors['text_muted']}; border-radius: 3px;")
+        status_row.addWidget(self._status_dot)
+
+        self._status_text = QLabel("Checking...")
+        self._status_text.setStyleSheet(
+            f"font-size: 12px; color: {colors['text_muted']}; background: transparent;"
+        )
+        status_row.addWidget(self._status_text)
+        status_row.addStretch()
+        title_col.addLayout(status_row)
+
+        left.addLayout(title_col)
+        hl.addLayout(left)
+        hl.addStretch()
 
         self._model_combo = QComboBox()
         self._model_combo.setMinimumWidth(140)
+        self._model_combo.setPlaceholderText("Model")
         self._model_combo.setStyleSheet(f"""
             QComboBox {{
                 background: {colors['input_bg']}; border: 1px solid {colors['border']};
@@ -229,24 +305,51 @@ class ChatWidget(QFrame):
         """)
         self._model_combo.currentIndexChanged.connect(self._on_model_changed)
         hl.addWidget(self._model_combo)
+        hl.addSpacing(6)
+
+        self._refresh_btn = self._header_btn("🔄", "Refresh Conversation")
+        self._refresh_btn.clicked.connect(self._refresh_chat)
+        hl.addWidget(self._refresh_btn)
+
+        self._new_chat_btn = self._header_btn("＋", "New Chat")
+        self._new_chat_btn.clicked.connect(self._new_chat)
+        hl.addWidget(self._new_chat_btn)
+
         return header
+
+    def _header_btn(self, text: str, tip: str) -> QPushButton:
+        colors = self.theme.get_colors()
+        btn = QPushButton(text)
+        btn.setToolTip(tip)
+        btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        btn.setFixedSize(36, 36)
+        btn.setStyleSheet(f"""
+            QPushButton {{
+                background: transparent; border: 1px solid {colors['border']};
+                border-radius: 10px; font-size: 15px; color: {colors['text_secondary']};
+            }}
+            QPushButton:hover {{
+                background: {colors['hover']}; border-color: {colors['accent']};
+                color: {colors['text_primary']};
+            }}
+        """)
+        return btn
 
     def _build_input(self, colors, layout):
         self._input_container = QFrame()
         self._input_container.setStyleSheet(
-            f"background: {colors['bg_primary']};"
+            f"background: rgba(13,17,23,0.85); border-top: 1px solid {colors['border']};"
         )
         inner = QVBoxLayout(self._input_container)
         inner.setContentsMargins(0, 0, 0, 0)
         inner.setSpacing(0)
 
         row = QHBoxLayout()
-        row.setContentsMargins(20, 10, 20, 12)
+        row.setContentsMargins(24, 8, 24, 10)
         row.setSpacing(8)
 
-        row.addStretch()
         input_wrapper = QHBoxLayout()
-        input_wrapper.setSpacing(8)
+        input_wrapper.setSpacing(10)
         input_wrapper.setContentsMargins(0, 0, 0, 0)
 
         self._file_btn = QPushButton("📎")
@@ -256,7 +359,7 @@ class ChatWidget(QFrame):
         self._file_btn.setStyleSheet(f"""
             QPushButton {{
                 background: {colors['input_bg']}; border: 1.5px solid {colors['border']};
-                border-radius: 22px; font-size: 18px; color: {colors['text_muted']};
+                border-radius: 22px; font-size: 16px; color: {colors['text_muted']};
             }}
             QPushButton:hover {{ background: {colors['hover']}; border-color: {colors['accent']}; }}
         """)
@@ -264,16 +367,16 @@ class ChatWidget(QFrame):
         input_wrapper.addWidget(self._file_btn)
 
         self._input = QTextEdit()
-        self._input.setPlaceholderText("Message Miti_Chat...")
-        self._input.setFixedHeight(44)
-        self._input.setMinimumHeight(44)
-        self._input.setMaximumHeight(120)
+        self._input.setPlaceholderText("Message Miti Chat...")
+        self._input.setFixedHeight(48)
+        self._input.setMinimumHeight(48)
+        self._input.setMaximumHeight(150)
         self._input.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
         self._input.setStyleSheet(f"""
             QTextEdit {{
                 background: {colors['input_bg']}; border: 1.5px solid {colors['border']};
-                border-radius: 22px; padding: 10px 18px;
-                font-size: 14px; color: {colors['text_primary']};
+                border-radius: 14px; padding: 12px 18px;
+                font-size: 15px; color: {colors['text_primary']};
                 selection-background-color: {colors['accent']};
             }}
             QTextEdit:focus {{ border: 1.5px solid {colors['accent']}; }}
@@ -283,90 +386,117 @@ class ChatWidget(QFrame):
         input_wrapper.addWidget(self._input, 1)
 
         self._send_btn = QPushButton("➤")
-        self._send_btn.setFixedSize(44, 44)
+        self._send_btn.setFixedSize(46, 46)
         self._send_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self._send_btn.setToolTip("Send (Enter)")
         self._send_btn.setStyleSheet(f"""
             QPushButton {{
-                background: {colors['accent']}; border: none; border-radius: 22px;
-                font-size: 20px; color: #ffffff;
+                background: {colors['accent']}; border: none; border-radius: 23px;
+                font-size: 18px; color: #ffffff;
             }}
             QPushButton:hover {{ background: {colors['accent_hover']}; }}
             QPushButton:pressed {{ background: {colors['accent']}; }}
-            QPushButton:disabled {{ background: {colors['bg_surface']}; color: {colors['text_muted']}; }}
+            QPushButton:disabled {{ background: {colors['bg_tertiary']}; color: {colors['text_muted']}; }}
         """)
         self._send_btn.clicked.connect(self._send)
         input_wrapper.addWidget(self._send_btn)
 
         row.addLayout(input_wrapper)
-        row.addStretch()
         inner.addLayout(row)
 
-        stop_row = QHBoxLayout()
-        self._stop_btn = QPushButton("■  Stop generating")
-        self._stop_btn.setCursor(Qt.CursorShape.PointingHandCursor)
-        self._stop_btn.setStyleSheet(f"""
-            QPushButton {{
-                background: {colors['error']}; border: none; border-radius: 8px;
-                padding: 6px 18px; font-size: 12px; font-weight: 600; color: #ffffff;
-            }}
-            QPushButton:hover {{ background: #dc2626; }}
-        """)
-        self._stop_btn.setVisible(False)
-        self._stop_btn.clicked.connect(self._stop)
-        stop_row.addStretch()
-        stop_row.addWidget(self._stop_btn)
-        stop_row.addStretch()
-        inner.addLayout(stop_row)
+        tools_row = QHBoxLayout()
+        tools_row.setContentsMargins(24, 0, 24, 10)
+        tools_row.setSpacing(6)
+
+        export_btn = self._tool_btn("📥  Export Chat", "Export this conversation")
+        export_btn.clicked.connect(self._export_chat)
+        tools_row.addWidget(export_btn)
+
+        clear_btn = self._tool_btn("🗑  Clear Chat", "Clear all messages")
+        clear_btn.clicked.connect(self._clear_conversation)
+        tools_row.addWidget(clear_btn)
+
+        download_btn = self._tool_btn("📄  Download History", "Download chat history")
+        download_btn.clicked.connect(self._download_history)
+        tools_row.addWidget(download_btn)
+
+        tools_row.addStretch()
 
         hint = QLabel("Miti_Chat may produce inaccurate information. Verify important facts.")
-        hint.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        hint.setStyleSheet(f"font-size: 11px; color: {colors['text_muted']}; background: transparent; padding: 0 20px 14px 20px;")
-        inner.addWidget(hint)
+        hint.setStyleSheet(
+            f"font-size: 11px; color: {colors['text_muted']}; background: transparent;"
+        )
+        tools_row.addWidget(hint)
+
+        inner.addLayout(tools_row)
 
         layout.addWidget(self._input_container)
+
+    def _tool_btn(self, text: str, tip: str) -> QPushButton:
+        colors = self.theme.get_colors()
+        btn = QPushButton(text)
+        btn.setToolTip(tip)
+        btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        btn.setFixedHeight(30)
+        btn.setStyleSheet(f"""
+            QPushButton {{
+                background: transparent; border: 1px solid {colors['border']};
+                border-radius: 8px; padding: 4px 12px; font-size: 11px;
+                color: {colors['text_muted']};
+            }}
+            QPushButton:hover {{
+                background: {colors['hover']};
+                border-color: {colors['accent']};
+                color: {colors['text_primary']};
+            }}
+        """)
+        return btn
 
     def _create_welcome(self, colors):
         w = QFrame()
         w.setStyleSheet("background: transparent;")
         wl = QVBoxLayout(w)
         wl.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        wl.setContentsMargins(40, 40, 40, 40)
-        wl.setSpacing(16)
+        wl.setContentsMargins(40, 30, 40, 30)
+        wl.setSpacing(12)
 
-        icon = QLabel("✦")
+        icon = QLabel("🤖")
         icon.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        icon.setStyleSheet(f"font-size: 36px; color: {colors['accent']}; background: transparent;")
+        icon.setStyleSheet("font-size: 52px; background: transparent;")
         wl.addWidget(icon)
 
         title = QLabel("How can I help you today?")
         title.setAlignment(Qt.AlignmentFlag.AlignCenter)
         title.setStyleSheet(
-            f"font-size: 26px; font-weight: 700; color: {colors['text_primary']}; background: transparent; letter-spacing: -0.5px;"
+            f"font-size: 24px; font-weight: 700; color: {colors['text_primary']}; background: transparent;"
         )
         wl.addWidget(title)
 
-        desc = QLabel("Ask me anything — code, debug, explain, or create")
+        desc = QLabel("Your intelligent AI assistant — ask me anything")
         desc.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        desc.setStyleSheet(f"font-size: 14px; color: {colors['text_secondary']}; background: transparent;")
+        desc.setStyleSheet(
+            f"font-size: 14px; color: {colors['text_secondary']}; background: transparent;"
+        )
         wl.addWidget(desc)
-        wl.addSpacing(8)
+        wl.addSpacing(16)
 
         grid = QHBoxLayout()
         grid.setAlignment(Qt.AlignmentFlag.AlignCenter)
         grid.setSpacing(8)
+
         prompts = [
-            ("💻  Write code", "Write Python code"),
-            ("🐛  Debug", "Debug an issue"),
-            ("📝  Explain", "Explain a concept"),
-            ("⚡  Optimize", "Optimize my code"),
+            ("💪  Create a workout plan", "Create a 4-day workout split for muscle building"),
+            ("🥗  Create a meal plan", "Create a healthy meal plan for weight loss"),
+            ("🏋  Explain gym equipment", "What gym equipment do I need for home training?"),
+            ("📅  Membership information", "Tell me about gym membership plans and pricing"),
+            ("📊  Fitness progress help", "How do I track my fitness progress effectively?"),
         ]
         for display, action_text in prompts:
             btn = QPushButton(display)
             btn.setCursor(Qt.CursorShape.PointingHandCursor)
             btn.setStyleSheet(f"""
                 QPushButton {{
-                    background: {colors['bg_surface']}; border: 1px solid {colors['border']};
+                    background: {colors['welcome_prompt_bg']}; border: 1px solid {colors['border']};
                     border-radius: 10px; padding: 10px 16px; font-size: 13px;
                     color: {colors['text_primary']};
                 }}
@@ -415,15 +545,23 @@ class ChatWidget(QFrame):
 
     def _set_online(self):
         colors = self.theme.get_colors()
-        self._status_dot.setStyleSheet(f"background: {colors['success']}; border-radius: 4px;")
-        self._status_dot.setToolTip("Connected to Ollama")
+        self._status_dot.setStyleSheet(f"background: {colors['success']}; border-radius: 3px;")
+        self._status_dot.setToolTip("Connected")
+        self._status_text.setText("● Online")
+        self._status_text.setStyleSheet(
+            f"font-size: 12px; color: {colors['success']}; background: transparent; font-weight: 500;"
+        )
         self._banner.setVisible(False)
         self._retry_btn.setEnabled(True)
 
     def _set_offline(self, detail: str = "disconnected"):
         colors = self.theme.get_colors()
-        self._status_dot.setStyleSheet(f"background: {colors['error']}; border-radius: 4px;")
-        self._status_dot.setToolTip("Ollama is offline")
+        self._status_dot.setStyleSheet(f"background: {colors['error']}; border-radius: 3px;")
+        self._status_dot.setToolTip("Offline")
+        self._status_text.setText("● Offline")
+        self._status_text.setStyleSheet(
+            f"font-size: 12px; color: {colors['error']}; background: transparent; font-weight: 500;"
+        )
         self._retry_btn.setEnabled(True)
         msgs = {
             "disconnected": "Ollama is not running. Start it with <b>ollama serve</b>.",
@@ -483,17 +621,12 @@ class ChatWidget(QFrame):
         if not text or self._is_generating:
             return
 
-        if self.conn.status != "connected":
-            self._show_banner("Ollama is not running. Start it with `ollama serve` to use AI features.")
-            return
-
         user = self.auth.current_user
         if not user:
             return
 
         self._is_generating = True
         self._send_btn.setEnabled(False)
-        self._stop_btn.setVisible(True)
 
         if not self._current_chat_id:
             title = text[:60] + ("..." if len(text) > 60 else "")
@@ -514,17 +647,29 @@ class ChatWidget(QFrame):
         if chat and chat.get("model"):
             model = chat["model"]
 
-        messages = self.context_engine.build_messages(
-            text, self._messages,
-            user_id=user["id"],
-            memories=self.memory_manager.get_relevant_memories(user["id"], text),
+        self._send_model = model
+        self._send_text = text
+        self._send_user = user
+        QTimer.singleShot(50, self._do_generate)
+
+    def _do_generate(self):
+        if not self._send_user or not self._current_chat_id:
+            return
+        mems = self.memory_manager.get_relevant_memories(self._send_user["id"], self._send_text)
+        msgs = self.context_engine.build_messages(
+            self._send_text, self._messages,
+            user_id=self._send_user["id"],
+            memories=mems,
         )
 
-        self._gen = GenerateThread(self.ollama, model, messages)
+        self._gen = GenerateThread(self.ollama, self._send_model, msgs)
         self._gen.token.connect(self._on_token)
         self._gen.done.connect(self._on_done)
         self._gen.fail.connect(self._on_fail)
         self._gen.start()
+        self._send_model = "llama3"
+        self._send_text = ""
+        self._send_user = None
 
     def _on_token(self, token: str):
         if self._streaming_bubble is None:
@@ -596,7 +741,6 @@ class ChatWidget(QFrame):
     def _end_generation(self):
         self._is_generating = False
         self._send_btn.setEnabled(True)
-        self._stop_btn.setVisible(False)
         if self._gen:
             self._gen = None
 
@@ -609,7 +753,6 @@ class ChatWidget(QFrame):
         self._streaming_content = ""
         self._is_generating = False
         self._send_btn.setEnabled(True)
-        self._stop_btn.setVisible(False)
 
     def _regenerate(self):
         self._stop()
@@ -650,6 +793,8 @@ class ChatWidget(QFrame):
         bubble = ChatBubble(content, role, ts)
         bubble.copy_requested.connect(self._copy_text)
         bubble.regenerate_requested.connect(self._regenerate)
+        bubble.edit_requested.connect(self._edit_message)
+        bubble.delete_requested.connect(self._delete_message)
         self._chat_layout.insertWidget(self._chat_layout.count() - 1, bubble)
 
         QTimer.singleShot(50, self._scroll_to_bottom)
@@ -682,12 +827,107 @@ class ChatWidget(QFrame):
         self._banner.setStyleSheet(f"background: {colors['warning']};")
         self._banner.setVisible(True)
 
+    def _show_success(self, msg: str):
+        colors = self.theme.get_colors()
+        self._banner_label.setText(f"✅  {msg}")
+        self._banner_label.setStyleSheet(
+            "font-size: 12px; font-weight: 600; background: transparent; color: #ffffff;"
+        )
+        self._banner.setStyleSheet(f"background: {colors['success']};")
+        self._banner.setVisible(True)
+        QTimer.singleShot(3000, lambda: self._banner.setVisible(False))
+
+    # ── Chat Actions ──
+
+    def _refresh_chat(self):
+        if not self._current_chat_id:
+            return
+        dialog = ConfirmDialog("Refresh Conversation?", "This will reload the current conversation.", self)
+        if dialog.exec() == QDialog.DialogCode.Accepted:
+            self._refresh_btn.setEnabled(False)
+            self._refresh_btn.setText("⏳")
+            QTimer.singleShot(100, self._do_refresh)
+
+    def _do_refresh(self):
+        if self._current_chat_id:
+            self._load_messages()
+        self._refresh_btn.setText("🔄")
+        self._refresh_btn.setEnabled(True)
+        self._show_success("Chat refreshed successfully")
+
+    def _new_chat(self):
+        dialog = ConfirmDialog("Start a new conversation?", "Clear current chat and start fresh.", self)
+        if dialog.exec() == QDialog.DialogCode.Accepted:
+            self._current_chat_id = None
+            self._clear_chat()
+            self._title_label.setText("Miti Chat")
+            self._create_welcome(self.theme.get_colors())
+            self._show_success("New conversation started")
+            self.new_chat_requested.emit()
+
+    def _clear_conversation(self):
+        if not self._current_chat_id:
+            return
+        dialog = ConfirmDialog("Clear all messages?", "This will permanently delete all messages in this conversation.", self)
+        if dialog.exec() == QDialog.DialogCode.Accepted:
+            self.auth.delete_chat_messages(self._current_chat_id)
+            self._messages = []
+            self._clear_chat()
+            self._create_welcome(self.theme.get_colors())
+            self._show_success("Chat cleared successfully")
+
+    def _export_chat(self):
+        if not self._current_chat_id:
+            self._show_banner("No chat to export. Start a conversation first.")
+            return
+        try:
+            from services.export_service import ExportService
+            export_service = ExportService()
+            path = export_service.export_chat(self._current_chat_id, "markdown")
+            if path:
+                self._show_success(f"Chat exported to: {path}")
+            else:
+                self._show_banner("Export failed. Check the logs.")
+        except Exception as e:
+            self._show_banner(f"Export error: {e}")
+
+    def _download_history(self):
+        if not self._current_chat_id:
+            self._show_banner("No chat history to download.")
+            return
+        try:
+            from services.export_service import ExportService
+            export_service = ExportService()
+            path = export_service.export_chat(self._current_chat_id, "markdown")
+            if path:
+                self._show_success(f"History saved to: {path}")
+            else:
+                self._show_banner("Download failed.")
+        except Exception as e:
+            self._show_banner(f"Download error: {e}")
+
+    def _edit_message(self, text: str):
+        self._input.setText(text)
+
+    def _delete_message(self):
+        if self._messages:
+            last = self._messages.pop()
+            if last["role"] == "user" and self._current_chat_id:
+                try:
+                    self.auth.delete_message(last["id"])
+                except Exception:
+                    pass
+            self._clear_chat()
+            for msg in self._messages:
+                self._add_bubble(msg["content"], msg["role"], msg.get("created_at", ""))
+            self._show_success("Message deleted")
+
     # ── Utility ──
 
     def _auto_resize(self):
         doc = self._input.document()
         h = int(doc.size().height())
-        self._input.setFixedHeight(min(max(h + 20, 44), 120))
+        self._input.setFixedHeight(min(max(h + 22, 48), 150))
 
     def _copy_text(self, text: str):
         from PyQt6.QtWidgets import QApplication

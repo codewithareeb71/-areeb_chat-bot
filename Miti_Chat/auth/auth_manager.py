@@ -330,6 +330,12 @@ class AuthManager:
             (chat_id,),
         )
 
+    def delete_chat_messages(self, chat_id: int):
+        self.db.delete("DELETE FROM messages WHERE chat_id = ?", (chat_id,))
+
+    def delete_message(self, message_id: int):
+        self.db.delete("DELETE FROM messages WHERE id = ?", (message_id,))
+
     def add_message(
         self, chat_id: int, role: str, content: str, metadata: Optional[str] = None
     ) -> int:

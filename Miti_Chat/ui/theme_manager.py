@@ -41,122 +41,122 @@ class ThemeManager(QObject):
     @staticmethod
     def _dark_palette() -> QPalette:
         p = QPalette()
-        p.setColor(QPalette.ColorRole.Window, QColor("#212121"))
-        p.setColor(QPalette.ColorRole.WindowText, QColor("#ececec"))
-        p.setColor(QPalette.ColorRole.Base, QColor("#2f2f2f"))
-        p.setColor(QPalette.ColorRole.AlternateBase, QColor("#3a3a3a"))
-        p.setColor(QPalette.ColorRole.ToolTipBase, QColor("#2f2f2f"))
-        p.setColor(QPalette.ColorRole.ToolTipText, QColor("#ececec"))
-        p.setColor(QPalette.ColorRole.Text, QColor("#ececec"))
-        p.setColor(QPalette.ColorRole.Button, QColor("#2f2f2f"))
-        p.setColor(QPalette.ColorRole.ButtonText, QColor("#ececec"))
+        p.setColor(QPalette.ColorRole.Window, QColor("#0D1117"))
+        p.setColor(QPalette.ColorRole.WindowText, QColor("#F8FAFC"))
+        p.setColor(QPalette.ColorRole.Base, QColor("#161B22"))
+        p.setColor(QPalette.ColorRole.AlternateBase, QColor("#1F2937"))
+        p.setColor(QPalette.ColorRole.ToolTipBase, QColor("#1F2937"))
+        p.setColor(QPalette.ColorRole.ToolTipText, QColor("#F8FAFC"))
+        p.setColor(QPalette.ColorRole.Text, QColor("#F8FAFC"))
+        p.setColor(QPalette.ColorRole.Button, QColor("#1F2937"))
+        p.setColor(QPalette.ColorRole.ButtonText, QColor("#F8FAFC"))
         p.setColor(QPalette.ColorRole.BrightText, QColor("#ef4444"))
-        p.setColor(QPalette.ColorRole.Highlight, QColor("#10a37f"))
+        p.setColor(QPalette.ColorRole.Highlight, QColor("#2563EB"))
         p.setColor(QPalette.ColorRole.HighlightedText, QColor("#ffffff"))
-        p.setColor(QPalette.ColorRole.PlaceholderText, QColor("#8e8e8e"))
+        p.setColor(QPalette.ColorRole.PlaceholderText, QColor("#94A3B8"))
         return p
 
     @staticmethod
     def _light_palette() -> QPalette:
         p = QPalette()
-        p.setColor(QPalette.ColorRole.Window, QColor("#ffffff"))
-        p.setColor(QPalette.ColorRole.WindowText, QColor("#2d2d2d"))
-        p.setColor(QPalette.ColorRole.Base, QColor("#ffffff"))
-        p.setColor(QPalette.ColorRole.AlternateBase, QColor("#f5f5f5"))
-        p.setColor(QPalette.ColorRole.ToolTipBase, QColor("#ffffff"))
-        p.setColor(QPalette.ColorRole.ToolTipText, QColor("#2d2d2d"))
-        p.setColor(QPalette.ColorRole.Text, QColor("#2d2d2d"))
-        p.setColor(QPalette.ColorRole.Button, QColor("#e5e5e5"))
-        p.setColor(QPalette.ColorRole.ButtonText, QColor("#2d2d2d"))
+        p.setColor(QPalette.ColorRole.Window, QColor("#FFFFFF"))
+        p.setColor(QPalette.ColorRole.WindowText, QColor("#0F172A"))
+        p.setColor(QPalette.ColorRole.Base, QColor("#F8FAFC"))
+        p.setColor(QPalette.ColorRole.AlternateBase, QColor("#FFFFFF"))
+        p.setColor(QPalette.ColorRole.ToolTipBase, QColor("#FFFFFF"))
+        p.setColor(QPalette.ColorRole.ToolTipText, QColor("#0F172A"))
+        p.setColor(QPalette.ColorRole.Text, QColor("#0F172A"))
+        p.setColor(QPalette.ColorRole.Button, QColor("#F1F5F9"))
+        p.setColor(QPalette.ColorRole.ButtonText, QColor("#0F172A"))
         p.setColor(QPalette.ColorRole.BrightText, QColor("#dc2626"))
-        p.setColor(QPalette.ColorRole.Highlight, QColor("#10a37f"))
+        p.setColor(QPalette.ColorRole.Highlight, QColor("#2563EB"))
         p.setColor(QPalette.ColorRole.HighlightedText, QColor("#ffffff"))
-        p.setColor(QPalette.ColorRole.PlaceholderText, QColor("#9ca0b0"))
+        p.setColor(QPalette.ColorRole.PlaceholderText, QColor("#64748B"))
         return p
 
     def get_colors(self) -> Dict[str, str]:
         if self._current_theme == "light":
             return {
-                "bg_primary": "#ffffff",
-                "bg_secondary": "#f5f5f5",
-                "bg_tertiary": "#ebebeb",
-                "bg_surface": "#ffffff",
-                "sidebar_bg": "#f0f0f0",
-                "sidebar_hover": "#e5e5e5",
-                "sidebar_active": "#d9d9d9",
-                "input_bg": "#ffffff",
-                "code_bg": "#f0f0f0",
-                "hover": "#e5e5e5",
-                "border": "#e0e0e0",
-                "border_light": "#f0f0f0",
-                "text_primary": "#1a1a1a",
-                "text_secondary": "#6b6b6b",
-                "text_muted": "#9ca0b0",
-                "accent": "#10a37f",
-                "accent_hover": "#0e8a6b",
-                "accent_light": "#d9f0e8",
+                "bg_primary": "#FFFFFF",
+                "bg_secondary": "#F8FAFC",
+                "bg_tertiary": "#F1F5F9",
+                "bg_surface": "#FFFFFF",
+                "sidebar_bg": "#F1F5F9",
+                "sidebar_hover": "#E2E8F0",
+                "sidebar_active": "#CBD5E1",
+                "input_bg": "#FFFFFF",
+                "code_bg": "#F1F5F9",
+                "hover": "#E2E8F0",
+                "border": "#E2E8F0",
+                "border_light": "#F1F5F9",
+                "text_primary": "#0F172A",
+                "text_secondary": "#475569",
+                "text_muted": "#64748B",
+                "accent": "#2563EB",
+                "accent_hover": "#1D4ED8",
+                "accent_light": "#DBEAFE",
                 "error": "#dc2626",
-                "error_light": "#fce8e8",
+                "error_light": "#FEE2E2",
                 "warning": "#f59e0b",
-                "warning_light": "#fef3c7",
+                "warning_light": "#FEF3C7",
                 "success": "#059669",
-                "success_light": "#d1fae5",
+                "success_light": "#D1FAE5",
                 "info": "#0284c7",
-                "info_light": "#e0f2fe",
-                "user_bubble": "#10a37f",
-                "user_text": "#ffffff",
-                "ai_bubble": "#f5f5f5",
-                "ai_text": "#1a1a1a",
+                "info_light": "#E0F2FE",
+                "user_bubble": "#2563EB",
+                "user_text": "#FFFFFF",
+                "ai_bubble": "#FFFFFF",
+                "ai_text": "#0F172A",
                 "scrollbar_bg": "transparent",
-                "scrollbar_handle": "#d0d0d0",
-                "scrollbar_hover": "#b0b0b0",
-                "shadow": "rgba(0,0,0,0.08)",
+                "scrollbar_handle": "#CBD5E1",
+                "scrollbar_hover": "#94A3B8",
+                "shadow": "rgba(0,0,0,0.06)",
                 "overlay": "rgba(0,0,0,0.3)",
-                "button_secondary_bg": "#f0f0f0",
-                "button_secondary_text": "#1a1a1a",
-                "welcome_prompt_bg": "#f5f5f5",
-                "chat_list_item_hover": "#e8e8e8",
+                "button_secondary_bg": "#F1F5F9",
+                "button_secondary_text": "#0F172A",
+                "welcome_prompt_bg": "#F1F5F9",
+                "chat_list_item_hover": "#E2E8F0",
             }
         return {
-            "bg_primary": "#212121",
-            "bg_secondary": "#1a1a1a",
-            "bg_tertiary": "#2f2f2f",
-            "bg_surface": "#2f2f2f",
-            "sidebar_bg": "#171717",
-            "sidebar_hover": "#2a2a2a",
-            "sidebar_active": "#333333",
-            "input_bg": "#2f2f2f",
-            "code_bg": "#1a1a1a",
-            "hover": "#333333",
-            "border": "#424242",
-            "border_light": "#333333",
-            "text_primary": "#ececec",
-            "text_secondary": "#b4b4b4",
-            "text_muted": "#8e8e8e",
-            "accent": "#10a37f",
-            "accent_hover": "#0e8a6b",
-            "accent_light": "#1a3a32",
+            "bg_primary": "#0D1117",
+            "bg_secondary": "#161B22",
+            "bg_tertiary": "#1F2937",
+            "bg_surface": "#1F2937",
+            "sidebar_bg": "#0D1117",
+            "sidebar_hover": "#1F2937",
+            "sidebar_active": "#21262D",
+            "input_bg": "#1F2937",
+            "code_bg": "#0D1117",
+            "hover": "#21262D",
+            "border": "#30363D",
+            "border_light": "#1F2937",
+            "text_primary": "#F8FAFC",
+            "text_secondary": "#CBD5E1",
+            "text_muted": "#94A3B8",
+            "accent": "#2563EB",
+            "accent_hover": "#1D4ED8",
+            "accent_light": "#1E3A5F",
             "error": "#ef4444",
-            "error_light": "#3a1a1a",
+            "error_light": "#3A1A1A",
             "warning": "#f59e0b",
-            "warning_light": "#3a2e0a",
+            "warning_light": "#3A2E0A",
             "success": "#10b981",
-            "success_light": "#0a2e1a",
+            "success_light": "#0A2E1A",
             "info": "#38bdf8",
-            "info_light": "#0a2e3a",
-            "user_bubble": "#10a37f",
-            "user_text": "#ffffff",
-            "ai_bubble": "#2f2f2f",
-            "ai_text": "#ececec",
+            "info_light": "#0A2E3A",
+            "user_bubble": "#2563EB",
+            "user_text": "#FFFFFF",
+            "ai_bubble": "#1F2937",
+            "ai_text": "#F8FAFC",
             "scrollbar_bg": "transparent",
-            "scrollbar_handle": "#555555",
-            "scrollbar_hover": "#777777",
-            "shadow": "rgba(0,0,0,0.25)",
-            "overlay": "rgba(0,0,0,0.5)",
-            "button_secondary_bg": "#333333",
-            "button_secondary_text": "#ececec",
-            "welcome_prompt_bg": "#2a2a2a",
-            "chat_list_item_hover": "#2a2a2a",
+            "scrollbar_handle": "#30363D",
+            "scrollbar_hover": "#94A3B8",
+            "shadow": "rgba(0,0,0,0.3)",
+            "overlay": "rgba(0,0,0,0.6)",
+            "button_secondary_bg": "#21262D",
+            "button_secondary_text": "#F8FAFC",
+            "welcome_prompt_bg": "#1F2937",
+            "chat_list_item_hover": "#21262D",
         }
 
     def get_stylesheet(self) -> str:
@@ -165,7 +165,7 @@ class ThemeManager(QObject):
             QMainWindow, QDialog, QWidget {{
                 background-color: {c['bg_primary']};
                 color: {c['text_primary']};
-                font-family: 'Segoe UI', -apple-system, sans-serif;
+                font-family: 'Inter', 'Segoe UI', -apple-system, sans-serif;
             }}
             QScrollArea {{
                 background: transparent;
@@ -206,16 +206,13 @@ class ThemeManager(QObject):
                 background-color: {c['input_bg']};
                 color: {c['text_primary']};
                 border: 1.5px solid {c['border']};
-                border-radius: 10px;
+                border-radius: 12px;
                 padding: 10px 16px;
                 font-size: 14px;
                 selection-background-color: {c['accent']};
                 selection-color: #ffffff;
             }}
             QTextEdit:focus, QPlainTextEdit:focus, QLineEdit:focus {{
-                border: 1.5px solid {c['accent']};
-            }}
-            QTextEdit:hover, QPlainTextEdit:hover, QLineEdit:hover {{
                 border: 1.5px solid {c['accent']};
             }}
             QPushButton {{
@@ -271,7 +268,6 @@ class ThemeManager(QObject):
                 background: transparent;
                 border: none;
                 outline: none;
-                padding: 4px 0;
             }}
             QListWidget::item {{
                 padding: 0;
