@@ -116,6 +116,9 @@ class OllamaConnection(QObject):
     def models(self) -> List[Dict[str, Any]]:
         return self._models
 
+    def check_now(self):
+        self._worker.poll_once()
+
     def stop(self):
         self._thread.stop()
 

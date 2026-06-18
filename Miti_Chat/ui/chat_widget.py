@@ -147,12 +147,24 @@ class ChatWidget(QFrame):
 
         self._banner = QFrame()
         self._banner.setVisible(False)
-        self._banner.setFixedHeight(40)
+        self._banner.setFixedHeight(44)
         b_layout = QHBoxLayout(self._banner)
-        b_layout.setContentsMargins(20, 0, 20, 0)
+        b_layout.setContentsMargins(20, 0, 12, 0)
         self._banner_label = QLabel()
         self._banner_label.setStyleSheet("font-size: 12px; font-weight: 600; background: transparent;")
         b_layout.addWidget(self._banner_label)
+        b_layout.addStretch()
+        self._retry_btn = QPushButton("Retry")
+        self._retry_btn.setFixedSize(60, 28)
+        self._retry_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        self._retry_btn.setStyleSheet(
+            f"QPushButton {{ background: rgba(255,255,255,0.2); border: 1px solid rgba(255,255,255,0.4); "
+            f"border-radius: 14px; font-size: 11px; font-weight: 600; color: white; }}"
+            f"QPushButton:hover {{ background: rgba(255,255,255,0.35); }}"
+            f"QPushButton:pressed {{ background: rgba(255,255,255,0.15); }}"
+        )
+        self._retry_btn.clicked.connect(self._retry_connection)
+        b_layout.addWidget(self._retry_btn)
         layout.addWidget(self._banner)
 
         self._scroll = QScrollArea()
@@ -371,6 +383,12 @@ class ChatWidget(QFrame):
 
     # ── Connection ──
 
+    def _retry_connection(self):
+        self._banner_label.setText("⏳  Checking Ollama...")
+        self._retry_btn.setEnabled(False)
+        self.conn.check_now()
+        QTimer.singleShot(3000, self._check_ollama)
+
     def _check_ollama(self):
         if self.conn.status == "connected":
             self._set_online()
@@ -400,11 +418,13 @@ class ChatWidget(QFrame):
         self._status_dot.setStyleSheet(f"background: {colors['success']}; border-radius: 4px;")
         self._status_dot.setToolTip("Connected to Ollama")
         self._banner.setVisible(False)
+        self._retry_btn.setEnabled(True)
 
     def _set_offline(self, detail: str = "disconnected"):
         colors = self.theme.get_colors()
         self._status_dot.setStyleSheet(f"background: {colors['error']}; border-radius: 4px;")
         self._status_dot.setToolTip("Ollama is offline")
+        self._retry_btn.setEnabled(True)
         msgs = {
             "disconnected": "Ollama is not running. Start it with <b>ollama serve</b>.",
             "timeout": "Ollama is not responding. It may still be starting up.",
@@ -661,7 +681,6 @@ class ChatWidget(QFrame):
         )
         self._banner.setStyleSheet(f"background: {colors['warning']};")
         self._banner.setVisible(True)
-        QTimer.singleShot(6000, lambda: self._banner.setVisible(False))
 
     # ── Utility ──
 
